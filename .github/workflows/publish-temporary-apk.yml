@@ -16,7 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          persist-credentials: false
+          persist-credentials: true
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -43,7 +43,10 @@ jobs:
           if gh release view temporary-debug >/dev/null 2>&1; then
             echo "Temporary build already exists; not replacing its signing identity."
           else
-            gh release create temporary-debug Kiro-test.apk --target b43bdbace08fe4ee233102bae783326c9ea77744 --prerelease --title "Kiro temporary test APK (not updateable to permanent key)" --notes "Previously compiled debug APK, temporarily signed. Export your data and uninstall this test build before installing a permanent-key build. This does not replace latest-debug or bypass its required signing secrets. SHA-256: f1a757f7d74253c942a77b35cf797681c2ceabe5419a91e9d4919ad3d9feee79. Size: 6055267 bytes."
+            git fetch --no-tags origin b43bdbace08fe4ee233102bae783326c9ea77744
+            git tag temporary-debug b43bdbace08fe4ee233102bae783326c9ea77744
+            git push origin refs/tags/temporary-debug
+            gh release create temporary-debug Kiro-test.apk --verify-tag --prerelease --title "Kiro temporary test APK (not updateable to permanent key)" --notes "Previously compiled debug APK, temporarily signed. Export your data and uninstall this test build before installing a permanent-key build. This does not replace latest-debug or bypass its required signing secrets. SHA-256: f1a757f7d74253c942a77b35cf797681c2ceabe5419a91e9d4919ad3d9feee79. Size: 6055267 bytes."
           fi
       - name: Verify public download without GitHub authentication
         run: |

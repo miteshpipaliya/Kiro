@@ -29,6 +29,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+      - uses: android-actions/setup-android@v3
       - name: Install SDK platform
         run: sdkmanager 'platforms;android-37' 'platform-tools'
       - run: npm ci

@@ -33,7 +33,11 @@ jobs:
         with:
           packages: platform-tools
       - name: Install SDK platform
-        run: sdkmanager 'platforms;android-37' 'platform-tools'
+        run: |
+          sdkmanager 'platforms;android-37.0' 'platform-tools'
+          sdk="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          test -f "$sdk/platforms/android-37.0/android.jar"
+          if [ ! -e "$sdk/platforms/android-37" ]; then ln -s "$sdk/platforms/android-37.0" "$sdk/platforms/android-37"; fi
       - run: npm ci
       - run: npm test
       - run: node tests/native-stage3.cjs

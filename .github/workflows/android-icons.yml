@@ -1,0 +1,36 @@
+name: Kiro Android stage 4 icons
+on:
+  push:
+    branches: [android-migration]
+    paths: ['.github/workflows/android-icons.yml','scripts/native/generate-icons.py','scripts/native/themed-icon.py']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  icons:
+    if: github.ref == 'refs/heads/android-migration'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci
+      - run: python -m pip install Pillow
+      - run: python scripts/native/generate-icons.py
+      - run: npx @capacitor/assets generate --android
+      - run: python scripts/native/themed-icon.py
+      - run: npm test
+      - name: Commit tested icon resources
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add resources android/app/src/main/res
+          if ! git diff --cached --quiet; then
+            git commit -m "Generate Kiro adaptive icons and splash from master logo"
+            git push origin HEAD:android-migration
+          fi

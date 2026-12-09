@@ -1,0 +1,56 @@
+name: Publish existing temporary test APK
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-temporary-apk.yml']
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: write
+concurrency:
+  group: kiro-temporary-release
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm test
+      - name: Download previously successful test build
+        uses: actions/download-artifact@v4
+        with:
+          name: Kiro-debug
+          run-id: 48286099382
+          github-token: ${{ github.token }}
+          path: temporary-apk
+      - name: Verify exact previously built APK
+        run: |
+          set -euo pipefail
+          test "$(stat -c %s temporary-apk/app-debug.apk)" = 6055267
+          echo 'f1a757f7d74253c942a77b35cf797681c2ceabe5419a91e9d4919ad3d9feee79  temporary-apk/app-debug.apk' | sha256sum -c -
+          unzip -t temporary-apk/app-debug.apk >/dev/null
+          cp temporary-apk/app-debug.apk Kiro-test.apk
+      - name: Publish separate temporary test release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view temporary-debug >/dev/null 2>&1; then
+            echo "Temporary build already exists; not replacing its signing identity."
+          else
+            gh release create temporary-debug Kiro-test.apk --target b43bdbace08fe4ee233102bae783326c9ea77744 --prerelease --title "Kiro temporary test APK (not updateable to permanent key)" --notes "Previously compiled debug APK, temporarily signed. Export your data and uninstall this test build before installing a permanent-key build. This does not replace latest-debug or bypass its required signing secrets. SHA-256: f1a757f7d74253c942a77b35cf797681c2ceabe5419a91e9d4919ad3d9feee79. Size: 6055267 bytes."
+          fi
+      - name: Verify public download without GitHub authentication
+        run: |
+          set -euo pipefail
+          url=https://github.com/miteshpipaliya/Kiro/releases/download/temporary-debug/Kiro-test.apk
+          curl -fIL --retry 4 "$url"
+          code=$(curl -fsSL --retry 4 -o "$RUNNER_TEMP/kiro-public.apk" -w '%{http_code}' "$url")
+          test "$code" = 200
+          cmp Kiro-test.apk "$RUNNER_TEMP/kiro-public.apk"
+          echo "$url" >> "$GITHUB_STEP_SUMMARY"

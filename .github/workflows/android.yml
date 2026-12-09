@@ -1,0 +1,115 @@
+name: Kiro permanent signed APK
+on:
+  push:
+    branches: [android-migration, main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: kiro-latest-debug
+  cancel-in-progress: false
+jobs:
+  signed-debug:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+      - name: Install SDK
+        run: |
+          sdkmanager 'platforms;android-37.0' 'platform-tools'
+          sdk="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          test -f "$sdk/platforms/android-37.0/android.jar"
+          if [ ! -e "$sdk/platforms/android-37" ]; then ln -s "$sdk/platforms/android-37.0" "$sdk/platforms/android-37"; fi
+      - run: npm ci
+      - name: Dependency advisory report
+        run: |
+          npm audit --json > "$RUNNER_TEMP/audit-all.json" || test -s "$RUNNER_TEMP/audit-all.json"
+          npm audit --omit=dev --json > "$RUNNER_TEMP/audit-production.json" || test -s "$RUNNER_TEMP/audit-production.json"
+          node -e 'for (const name of ["all","production"]) {const x=require(process.env.RUNNER_TEMP+"/audit-"+name+".json"); if(x.error || !x.metadata) throw Error("Audit request failed"); console.log(name,JSON.stringify(x.vulnerabilities,null,2));}'
+      - run: npm test
+      - run: node tests/native-stage3.cjs
+      - run: npm run cap:sync
+      - name: Require and decode permanent signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "::error::Add the 4 signing secrets"
+            exit 1
+          fi
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/kiro-signing.jks"
+          test -s "$RUNNER_TEMP/kiro-signing.jks"
+      - name: Compile permanently signed debug APK
+        working-directory: android
+        env:
+          KEYSTORE_PATH: ${{ runner.temp }}/kiro-signing.jks
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+      - name: Verify signature and metadata
+        run: |
+          set -euo pipefail
+          apk=android/app/build/outputs/apk/debug/app-debug.apk
+          test -s "$apk"
+          cp "$apk" Kiro-debug.apk
+          sdk="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          signer=$(find "$sdk/build-tools" -name apksigner -type f | sort -V | tail -1)
+          aapt=$(find "$sdk/build-tools" -name aapt2 -type f | sort -V | tail -1)
+          test -x "$signer" && test -x "$aapt"
+          "$signer" verify --print-certs Kiro-debug.apk | tee "$RUNNER_TEMP/certificate.txt"
+          "$aapt" dump badging Kiro-debug.apk > "$RUNNER_TEMP/badging.txt"
+          grep -E '^(package:|sdkVersion:)' "$RUNNER_TEMP/badging.txt"
+          version="$(node -p 'require("./package.json").version')-${GITHUB_SHA:0:7}"
+          grep -F "name='in.kiro.app'" "$RUNNER_TEMP/badging.txt"
+          grep -F "versionCode='$GITHUB_RUN_NUMBER'" "$RUNNER_TEMP/badging.txt"
+          grep -F "versionName='$version'" "$RUNNER_TEMP/badging.txt"
+          grep -F "sdkVersion:'26'" "$RUNNER_TEMP/badging.txt"
+          hash=$(sha256sum Kiro-debug.apk | cut -d' ' -f1)
+          size=$(stat -c %s Kiro-debug.apk)
+          printf 'Version: %s\nBuild: %s\nSHA256: %s\nSize: %s\nDate: %s\n' "$version" "$GITHUB_RUN_NUMBER" "$hash" "$size" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > release-notes.txt
+          cat release-notes.txt | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Publish fixed public prerelease asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view latest-debug --json body > "$RUNNER_TEMP/previous-release.json" 2>/dev/null; then
+            previous=$(node -e 'const b=require(process.env.RUNNER_TEMP+"/previous-release.json").body;console.log(b.match(/^Build: (\d+)$/m)?.[1]||0)')
+            if [ "$previous" -gt "$GITHUB_RUN_NUMBER" ]; then echo "::error::Refusing to replace a newer build"; exit 1; fi
+            gh release upload latest-debug Kiro-debug.apk --clobber
+            gh release edit latest-debug --prerelease --title "Kiro Android test build" --notes-file release-notes.txt
+          else
+            gh release create latest-debug Kiro-debug.apk --target "$GITHUB_SHA" --prerelease --title "Kiro Android test build" --notes-file release-notes.txt
+          fi
+      - name: Verify public URL and APK bytes
+        run: |
+          set -euo pipefail
+          url=https://github.com/miteshpipaliya/Kiro/releases/download/latest-debug/Kiro-debug.apk
+          curl -fIL --retry 4 "$url"
+          code=$(curl -fsSL --retry 4 -o "$RUNNER_TEMP/public.apk" -w '%{http_code}' "$url")
+          test "$code" = 200
+          cmp Kiro-debug.apk "$RUNNER_TEMP/public.apk"
+          echo "$url" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Remove signing material
+        if: always()
+        run: rm -f "$RUNNER_TEMP/kiro-signing.jks"

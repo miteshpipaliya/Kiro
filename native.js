@@ -14,11 +14,11 @@
   speak:text=>invoke('speak',{text},false),stopSpeaking:()=>invoke('stopSpeaking',{},false)
  });
  if(!native)return;
- const app=plugin('App'), status=plugin('StatusBar');
+ const app=plugin('App'), status=plugin('SystemBars');
  const safe=fn=>Promise.resolve().then(fn).catch(e=>console.warn('Native bridge:',e.message));
  safe(()=>status?.setStyle({style:'DARK'}));
- safe(()=>status?.setBackgroundColor({color:'#0b0b0e'}));
- safe(()=>status?.setOverlaysWebView({overlay:false}));
+ window.KIRO_APP_VERSION='Android app';
+ safe(async()=>{const info=await app?.getInfo();if(!info)return;window.KIRO_APP_VERSION=info.version+' (build '+info.build+')';const el=document.getElementById('kiro-app-version');if(el)el.textContent=window.KIRO_APP_VERSION;});
  const valid=new Set(['overview','today','focus','projects','news','curriculum','goals','blog','gym','budget','settings']);
  const route=()=>{const r=location.hash.slice(1);return valid.has(r)?r:'overview'};
  let current=route(),stack=[],back=false;

@@ -7,14 +7,35 @@ def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
+def packageVersion = new groovy.json.JsonSlurper().parse(rootProject.file('../package.json')).version
+def buildNumber = System.getenv('GITHUB_RUN_NUMBER') ?: '1'
+def shortSha = (System.getenv('GITHUB_SHA') ?: 'local').take(7)
+def signing = new Properties()
+def signingFile = rootProject.file('keystore.properties')
+if (signingFile.exists()) signingFile.withInputStream { signing.load(it) }
+def keyPath = System.getenv('KEYSTORE_PATH') ?: signing.getProperty('storeFile')
+def storePass = System.getenv('KEYSTORE_PASSWORD') ?: signing.getProperty('storePassword')
+def keyAliasValue = System.getenv('KEY_ALIAS') ?: signing.getProperty('keyAlias')
+def keyPass = System.getenv('KEY_PASSWORD') ?: signing.getProperty('keyPassword')
+if (!keyPath || !storePass || !keyAliasValue || !keyPass || !rootProject.file(keyPath).isFile()) {
+    throw new GradleException('Add the 4 signing secrets (or configure local android/keystore.properties).')
+}
 android {
+    signingConfigs {
+        permanent {
+            storeFile rootProject.file(keyPath)
+            storePassword storePass
+            keyAlias keyAliasValue
+            keyPassword keyPass
+        }
+    }
     namespace = "in.kiro.app"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "in.kiro.app"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode Integer.parseInt(buildNumber)
+        versionName "${packageVersion}-${shortSha}"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -23,8 +44,12 @@ android {
         }
     }
     buildTypes {
+        debug {
+            signingConfig signingConfigs.permanent
+        }
         release {
-            minifyEnabled true
+            signingConfig signingConfigs.permanent
+            minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }

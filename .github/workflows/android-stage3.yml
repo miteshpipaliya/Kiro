@@ -1,0 +1,22 @@
+name: Kiro Android stage 3 safety
+on:
+  push:
+    branches: [android-migration]
+    paths: ['.github/workflows/android-stage3.yml','config.js','native.js','app.js','pwa.js','sw.js','index.html','api/**','lib/cors.mjs','tests/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm test
+      - run: node tests/native-stage3.cjs
+      - run: npm run cap:sync
+      - run: test -f www/config.js && test -f www/native.js && test ! -e www/api && test ! -e www/sw.js

@@ -6,3 +6,7 @@ android/local.properties
 *.keystore
 www/
 keystore.properties
+
+local.properties
+*.p12
+*.pfx

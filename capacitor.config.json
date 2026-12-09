@@ -1,0 +1,20 @@
+{
+  "appId": "in.kiro.app",
+  "appName": "Kiro",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 0,
+      "backgroundColor": "#0b0b0e"
+    },
+    "Keyboard": {
+      "resize": "body"
+    },
+    "SystemBars": {
+      "insetsHandling": "native"
+    }
+  }
+}

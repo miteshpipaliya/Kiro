@@ -1,0 +1,11 @@
+branding/
+android
+www
+node_modules
+*.jks
+*.keystore
+capacitor.config.json
+scripts/native
+resources/
+keystore.properties
+.git/

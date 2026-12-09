@@ -2,7 +2,7 @@
 let installEvent=null;
 const installButton=document.getElementById('install-app'),installDialog=document.getElementById('install-dialog'),installHelp=document.getElementById('install-help');
 function installed(){return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}
-function updateInstall(){installButton.hidden=installed()}
+function updateInstall(){installButton.hidden=window.KIRO_NATIVE||installed()}
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvent=e;updateInstall()});
 window.addEventListener('appinstalled',()=>{installEvent=null;installButton.hidden=true});
 installButton.addEventListener('click',async()=>{
@@ -13,11 +13,11 @@ installButton.addEventListener('click',async()=>{
 });
 document.getElementById('install-close').addEventListener('click',()=>installDialog.close());
 updateInstall();
-if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js').catch(e=>console.warn('Offline setup unavailable',e))}
+if(!window.KIRO_NATIVE&&'serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js').catch(e=>console.warn('Offline setup unavailable',e))}
 
 // Show once per browser session, or for each fresh standalone document launch.
 function setupSplash(){
- const splash=document.getElementById('splash');if(!splash)return;
+ const splash=document.getElementById('splash');if(!splash)return;if(window.KIRO_NATIVE){splash.hidden=true;return;}
  let show=installed();try{show=show||sessionStorage.getItem('kiroSplashShown')!=='1';sessionStorage.setItem('kiroSplashShown','1')}catch{show=true}
  if(!show)return;
  const start=Date.now(),reduce=matchMedia('(prefers-reduced-motion: reduce)').matches,fade=reduce?120:400;
@@ -30,7 +30,7 @@ function setupSplash(){
 }
 setupSplash();
 
-if('serviceWorker' in navigator){let controlled=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(controlled){const t=document.getElementById('update-toast');if(t)t.hidden=false}controlled=true});document.getElementById('update-reload')?.addEventListener('click',()=>{if(document.querySelector('dialog[open]')||typeof life==='function'&&life().timer){document.querySelector('#update-toast span').textContent='Close dialogs and finish or cancel your timer before reloading.';return}location.reload()})}
+if(!window.KIRO_NATIVE&&'serviceWorker' in navigator){let controlled=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(controlled){const t=document.getElementById('update-toast');if(t)t.hidden=false}controlled=true});document.getElementById('update-reload')?.addEventListener('click',()=>{if(document.querySelector('dialog[open]')||typeof life==='function'&&life().timer){document.querySelector('#update-toast span').textContent='Close dialogs and finish or cancel your timer before reloading.';return}location.reload()})}
 async function requestStorageProtection(){try{window.kiroStorageProtected=!!(await navigator.storage?.persisted?.()||await navigator.storage?.persist?.())}catch{window.kiroStorageProtected=false}const el=document.getElementById('storage-protection');if(el)el.textContent=window.kiroStorageProtected?'Yes':'No'}
 if(document.readyState==='complete')requestStorageProtection();else window.addEventListener('load',requestStorageProtection,{once:true});
 const editableSelection='input,textarea,select,[contenteditable="true"],.selectable';

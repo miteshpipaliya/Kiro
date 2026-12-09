@@ -1,6 +1,8 @@
+import { cors } from '../lib/cors.mjs';
 import catalog from '../lib/news-photos.cjs';
 const {allowed}=catalog;
 export default async function handler(req,res){
+ if(cors(req,res,['GET','HEAD']))return;
  const id=String(req.query.id||'');
  if(req.method!=='GET'&&req.method!=='HEAD'){res.setHeader('Allow','GET, HEAD');return res.status(405).end()}
  if(!allowed.has(id))return res.status(404).end();

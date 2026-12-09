@@ -177,7 +177,7 @@ test('Command destinations reuse existing pages',api.commandDestination('task')=
 test('Calendar week preview renders real dates and task titles',api.calendarWeekPreview(d).includes('calendar-week-preview')&&api.calendarWeekPreview(d).includes('data-extra="openDay"'));
 test('Calendar floating add button',api.calendarView().includes('class="calendar-fab primary"'));
 test('More and command search include all pages and actions', ['overview','today','focus','gym','projects','news','curriculum','goals','blog','budget','settings'].every(k=>html.includes('data-page="'+k+'"'))&&['task','focus','weight','install','sound'].every(k=>html.includes('data-command="'+k+'"'))&&html.includes('id="command-search"'));
-test('Spacious UI keeps anatomy cached',shell.includes('./anatomy.js')&&shell.includes('mitdev-shell-kiro-12-blog'));
+test('Spacious UI keeps anatomy cached',shell.includes('./anatomy.js')&&shell.includes('mitdev-shell-kiro-13-native'));
 test('Dedicated dock tick',api.soundPattern('tick')[0]===1800);
 test('Wheel script cached and update activation',html.includes('src="dock.js"')&&shell.includes('./dock.js')&&shell.includes('self.skipWaiting()'));
 

@@ -10,6 +10,9 @@
     "rss-parser": "3.13.0"
   },
   "scripts": {
-    "test": "node tests/smoke.cjs && node tests/news.cjs"
+    "test": "node tests/smoke.cjs && node tests/news.cjs",
+    "build:www": "node scripts/build-www.mjs",
+    "cap:sync": "npm run build:www && npx cap sync android",
+    "android:debug": "npm run cap:sync && cd android && ./gradlew assembleDebug"
   }
 }

@@ -1,0 +1,52 @@
+name: Kiro Android debug APK
+on:
+  push:
+    branches: [android-migration, main]
+    paths:
+      - 'android/**'
+      - 'resources/**'
+      - 'scripts/**'
+      - 'tests/**'
+      - '*.js'
+      - '*.json'
+      - '*.html'
+      - '*.css'
+      - '.github/workflows/android-debug.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  debug:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Install SDK platform
+        run: sdkmanager 'platforms;android-37' 'platform-tools'
+      - run: npm ci
+      - run: npm test
+      - run: node tests/native-stage3.cjs
+      - name: Build debug APK
+        run: |
+          chmod +x android/gradlew
+          npm run android:debug
+      - name: Inspect APK
+        run: |
+          file=android/app/build/outputs/apk/debug/app-debug.apk
+          test -s "$file"
+          unzip -t "$file" >/dev/null
+          stat -c '%n %s bytes' "$file"
+          echo "APK size: $(stat -c %s "$file") bytes" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Kiro-debug
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
